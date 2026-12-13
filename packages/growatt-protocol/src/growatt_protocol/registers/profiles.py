@@ -78,10 +78,13 @@ LEGACY_315 = Profile.compose(
     holding_tables=[legacy_315.HOLDING_REGISTERS],
 )
 
+# Growatt OffGrid SPF5000 RTU: AC_InWatt H/L, positive for import.
+OFFGRID_AC_INPUT = (RegisterSpec(36, "ac_input_power", length=2, scale=10.0, signed=True),)
+
 OFFGRID = Profile.compose(
     "offgrid",
     "Storage on a 0-based block (off-grid SPF, and some SPH via ShineWiFi-S)",
-    input_tables=[offgrid.INPUT_REGISTERS],
+    input_tables=[offgrid.INPUT_REGISTERS, OFFGRID_AC_INPUT],
 )
 
 PROFILES: dict[str, Profile] = {

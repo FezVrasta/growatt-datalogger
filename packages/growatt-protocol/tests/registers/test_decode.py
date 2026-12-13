@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from growatt_protocol.registers import (
+    OFFGRID,
     PROTOCOL_II,
     PROTOCOL_II_3000,
     RegisterSpace,
@@ -14,6 +15,14 @@ from growatt_protocol.registers.base import (
     ValueKind,
     _assemble,
 )
+
+
+def test_offgrid_ac_input_power() -> None:
+    # SPF 5000 ES via ShineWiFi-S: active watts, not the adjacent apparent power.
+    result = decode_registers(OFFGRID, {36: 0, 37: 4070, 38: 0, 39: 4051})
+    assert result.values["ac_input_power"] == 407.0
+    assert result.unknown == {38: 0, 39: 4051}
+    assert decode_registers(OFFGRID, {36: 65535, 37: 65535}).values["ac_input_power"] == -0.1
 
 
 def test_assemble_unsigned() -> None:

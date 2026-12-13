@@ -47,6 +47,13 @@ to map by hand.
 Energy counters are classified so the **Energy Dashboard** works without templates or
 helpers. Just add the inverter under solar production.
 
+On the `offgrid` profile, `ac_input_power` reports instantaneous AC input in watts.
+If the grid is your only AC source, use `energy_to_user_total` for grid consumption
+in the Energy Dashboard. It includes both the energy supplied directly to your loads
+and the energy used to charge the battery. `energy_to_user_today` follows the
+inverter's daily reset. Both estimates count generator input too. They were tested
+on an SPF 5000 ES without PV generation.
+
 Sensors **keep their last reading overnight** rather than going unavailable. Inverters
 stop reporting after sunset, and blanking every entity would put a gap in every history
 graph, every night. If you want to know whether data is still arriving, use the

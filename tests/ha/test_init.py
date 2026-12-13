@@ -19,6 +19,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.growatt_datalogger.const import (
+    CONF_PROFILE_OVERRIDES,
     CONNECTIVITY_GRACE,
     CONNECTIVITY_INTERVAL,
     DOMAIN,
@@ -81,6 +82,43 @@ async def test_a_record_creates_devices_and_sensors(
     unique_ids = {entry.unique_id for entry in entries}
     assert f"{DOMAIN}_inverter:SML0EXAMP2_input_1_voltage" in unique_ids
     assert f"{DOMAIN}_logger:GPG0EXAMP1_connected" in unique_ids
+
+
+async def test_offgrid_grid_energy(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, device: FakeDatalogger
+) -> None:
+    hass.config_entries.async_update_entry(
+        setup_integration, options={CONF_PROFILE_OVERRIDES: {INVERTER: "offgrid"}}
+    )
+    registry = er.async_get(hass)
+
+    def energy(period: str):
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{DOMAIN}_inverter:{INVERTER}_energy_to_user_{period}"
+        )
+        assert entity_id is not None
+        return hass.states.get(entity_id)
+
+    await device.send_data(
+        groups=[build_group(56, [0, 19, 0, 316]), build_group(64, [0, 19, 0, 2558])]
+    )
+    await settle(hass)
+    assert float(energy("today").state) == 3.8
+    total = energy("total")
+    assert float(total.state) == 287.4
+    assert total.attributes["unit_of_measurement"] == "kWh"
+    assert total.attributes["state_class"] == "total_increasing"
+
+    # A partial upload must not combine a new day's charge with yesterday's bypass.
+    await device.send_data(groups=[build_group(56, [0, 0, 0, 316])])
+    await settle(hass)
+    assert float(energy("today").state) == 3.8
+    await device.send_data(
+        groups=[build_group(56, [0, 0, 0, 316]), build_group(64, [0, 0, 0, 2559])]
+    )
+    await settle(hass)
+    assert float(energy("today").state) == 0
+    assert float(energy("total").state) == 287.5
 
 
 async def test_device_topology_uses_via_device(

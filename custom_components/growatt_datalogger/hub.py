@@ -23,7 +23,7 @@ from growatt_protocol import (
     Session,
     settings,
 )
-from growatt_protocol.registers import RegisterSpace, decode_registers, resolve_profile
+from growatt_protocol.registers import OFFGRID, RegisterSpace, decode_registers, resolve_profile
 from growatt_protocol.registers.writable import for_profile
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -352,6 +352,14 @@ class GrowattHub:
             return
 
         values: dict[str, Any] = dict(decoded.values)
+        if match.profile is OFFGRID and space is RegisterSpace.INPUT:
+            # SPF 5000 ES: AC bypass and AC charging are separate counters. Never
+            # mix records across a daily reset or treat a missing counter as zero.
+            for period in ("today", "total"):
+                bypass = values.get(f"ac_discharge_energy_{period}")
+                charge = values.get(f"charge_energy_{period}")
+                if bypass is not None and charge is not None and min(bypass, charge) >= 0:
+                    values[f"energy_to_user_{period}"] = round(bypass + charge, 1)
         if self.include_unknown:
             # Prefixed by space, not just by number. These are two separate address
             # files -- holding 1080 is a discharge window's start time on an SPH while
